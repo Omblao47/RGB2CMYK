@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>محوّل CMYK رولاند 200</title>
+<meta name="description" content="تطبيق هاتف يحوّل صورة RGB إلى CMYK للطباعة الأوفست على ماكينة رولاند 200. ترفع صورة مصدّرة من إليستريتور فتظهر معاينة الطباعة بجانب الشاشة، وفصل الألوان C M Y K، وخريطة كمية الحبر، والألوان خارج نطاق الطباعة، ونسب مفاتيح الحبر. يصدّر ملف TIFF بألوان CMYK وتقريراً لمسؤول الماكينة.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#111214">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121314);--ink:light-dark(#111214,#eeeeec);--soft:light-dark(#f2f2f0,#1d1f21);--line:light-dark(#d9d9d6,#33363a);--mut:light-dark(#5b5e63,#a4a7ab);--c:#00a0e3;--m:#e5007d;--y:#ffd800;--k:light-dark(#111214,#000);--warn:#e5007d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",Tahoma,system-ui,sans-serif;overflow-x:clip}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);height:8px}
+.strip i:nth-child(1){background:var(--c)}.strip i:nth-child(2){background:var(--m)}.strip i:nth-child(3){background:var(--y)}.strip i:nth-child(4){background:#111214}
+header,main{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+header{padding-block:18px 8px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(26px,6vw,40px);line-height:1.05;margin:0;font-weight:700}
+h2{font-size:20px;margin:0 0 10px}
+.sub{color:var(--mut);margin:4px 0 0;font-size:15px}
+button,select,input,label.btn{font:inherit;font-size:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 18px;border-radius:10px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.view{background:var(--soft);border-radius:14px;padding:10px}
+.stage{position:relative;background:repeating-conic-gradient(var(--line) 0 25%,transparent 0 50%) 0 0/16px 16px;border-radius:8px;overflow:hidden;display:flex;justify-content:center}
+#cv{display:block;max-width:100%;max-height:62vh;height:auto}
+.tag{position:absolute;top:8px;padding:2px 10px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;font-size:13px;pointer-events:none}
+#tagL{left:8px}#tagR{right:8px}
+#busy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);color:#fff;font-weight:600}
+#busy.on{display:flex}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scroll-snap-type:x mandatory}
+.tabs button{flex:none;min-height:44px;padding:6px 14px;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;scroll-snap-align:start}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
+#split{width:100%;margin:8px 0 0;accent-color:var(--m);height:32px}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+.panel{border:1.5px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.row:last-child{margin-bottom:0}
+.field{display:grid;gap:4px;margin-bottom:12px}
+.field span{font-size:14px;color:var(--mut)}
+select,input[type=number]{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 10px;width:100%}
+.chk{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:6px 0;cursor:pointer}
+.chk input{width:22px;height:22px;margin-top:3px;accent-color:var(--ink);flex:none}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fig{background:var(--soft);border-radius:10px;padding:10px 12px}
+.fig b{display:block;font-size:26px;line-height:1.1}
+.fig small{color:var(--mut);font-size:13px}
+.fig.bad b{color:var(--warn)}
+.bars{display:grid;gap:6px;margin-top:8px}
+.bar{display:grid;grid-template-columns:1.6em minmax(0,1fr) 3.2em;gap:8px;align-items:center;font-size:14px}
+.bar div{height:14px;background:var(--soft);border-radius:7px;overflow:hidden}
+.bar i{display:block;height:100%}
+.zones{margin-top:4px}
+.zrow{display:grid;grid-template-columns:1.6em minmax(0,1fr);gap:8px;align-items:end;margin-bottom:6px}
+.zbars{display:flex;gap:2px;height:44px;align-items:end;direction:ltr;background:var(--soft);border-radius:6px;padding:2px}
+.zbars i{flex:1;min-width:2px;border-radius:2px 2px 0 0}
+.znums{display:flex;gap:2px;direction:ltr;font-size:11px;color:var(--mut);margin-inline-start:calc(1.6em + 8px)}
+.znums span{flex:1;text-align:center}
+#msg{min-height:1.5em;font-size:14px;color:var(--mut)}
+#msg.err{color:var(--warn)}
+ul.tips{margin:0;padding-inline-start:20px}
+ul.tips li{margin-bottom:6px}
+.jobs{display:grid;gap:10px;margin-top:12px}
+.job{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;border:1.5px solid var(--line);border-radius:12px;padding:10px}
+.job img{width:88px;height:88px;object-fit:cover;border-radius:8px;background:var(--soft)}
+.job h3{margin:0;font-size:17px}
+.job p{margin:2px 0;font-size:14px;color:var(--mut)}
+.job .row{margin:6px 0 0}
+.job select{width:auto;min-width:9em}
+.job pre{white-space:pre-wrap;font:13px/1.5 inherit;background:var(--soft);padding:10px;border-radius:8px;overflow-x:auto}
+input[type=text],input[type=email],input[type=password]{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 10px;width:100%;font-size:16px}
+footer{max-width:1240px;margin:0 auto;padding:8px max(16px,4vw) 32px;color:var(--mut);font-size:13px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="strip" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<header>
+  <div>
+    <h1>محوّل CMYK رولاند 200</h1>
+    <p class="sub">ارفع صورة التصميم من إليستريتور وشاهد كيف ستخرج من ماكينة الأوفست قبل الطباعة.</p>
+  </div>
+  <label class="btn" for="file">اختيار صورة<input id="file" class="vh" type="file" accept="image/*"></label>
+</header>
+
+<main class="grid">
+  <section class="view" aria-label="المعاينة">
+    <div class="stage">
+      <canvas id="cv" width="900" height="600"></canvas>
+      <span class="tag" id="tagL">الشاشة RGB</span>
+      <span class="tag" id="tagR">الطباعة CMYK</span>
+      <div id="busy">جارٍ الحساب…</div>
+    </div>
+    <input id="split" dir="ltr" type="range" min="0" max="100" value="50" aria-label="خط المقارنة بين الشاشة والطباعة">
+    <div class="tabs" role="toolbar" aria-label="طريقة العرض" id="tabs"></div>
+    <p class="note" id="hint"></p>
+    <p class="note" id="sampleNote">صورة تجريبية: اختر صورتك من زر «اختيار صورة».</p>
+  </section>
+
+  <aside>
+    <div class="panel">
+      <h2>إعدادات الطباعة</h2>
+      <label class="field"><span>نوع الورق</span>
+        <select id="paper">
+          <option value="coated">ورق كوشيه لامع أو مطفي (FOGRA39) · حبر 300%</option>
+          <option value="uncoated">ورق أوفست عادي (FOGRA29) · حبر 260%</option>
+          <option value="news">ورق جرائد · حبر 240%</option>
+        </select>
+      </label>
+      <label class="field"><span>استبدال الرمادي بالأسود (GCR)</span>
+        <select id="gcr">
+          <option value="light">خفيف: ألوان أغنى، حبر أكثر</option>
+          <option value="medium" selected>متوسط: الأنسب لأغلب الأعمال</option>
+          <option value="heavy">قوي: ثبات أكبر للرمادي على الماكينة</option>
+        </select>
+      </label>
+      <label class="chk"><input type="checkbox" id="grayk" checked><span>الرمادي والأسود المحايد (نصوص، خطوط) يُطبع بالأسود K وحده</span></label>
+      <div class="row">
+        <label class="field" style="flex:1;margin:0"><span>الدقة للطباعة (ppi)</span><input type="number" id="dpi" value="300" min="72" max="1200" step="1"></label>
+        <label class="field" style="flex:1;margin:0"><span>عدد مفاتيح الحبر</span><input type="number" id="keys" value="20" min="4" max="40" step="1"></label>
+      </div>
+      <p class="note" id="sizeNote"></p>
+    </div>
+
+    <div class="panel">
+      <h2>النتيجة</h2>
+      <div class="figs" id="figs"></div>
+      <div class="bars" id="cover"></div>
+    </div>
+
+    <div class="panel">
+      <h2>تنزيل للمطبعة</h2>
+      <div class="row">
+        <button class="btn" id="dlTiff" type="button">ملف TIFF بألوان CMYK</button>
+        <button class="btn alt" id="dlRep" type="button">تقرير لمسؤول الماكينة</button>
+      </div>
+      <div class="row"><button class="btn alt" id="copyRep" type="button">نسخ التقرير</button></div>
+      <p id="msg" role="status"></p>
+    </div>
+  </aside>
+</main>
+
+<main>
+  <section class="panel" id="dbPanel">
+    <h2>الأعمال المحفوظة</h2>
+    <p class="note" id="dbState" style="margin:0 0 10px">جارٍ الاتصال بقاعدة البيانات…</p>
+    <form id="login" hidden>
+      <div class="row">
+        <label class="field" style="flex:1;margin:0"><span>البريد الإلكتروني</span><input type="email" id="email" autocomplete="username" required></label>
+        <label class="field" style="flex:1;margin:0"><span>كلمة المرور</span><input type="password" id="pass" autocomplete="current-password" required></label>
+      </div>
+      <button class="btn" type="submit">دخول</button>
+    </form>
+    <div id="dbOn" hidden>
+      <div class="row">
+        <label class="field" style="flex:1;margin:0"><span>اسم الزبون</span><input type="text" id="client"></label>
+        <label class="field" style="flex:1;margin:0"><span>اسم العمل</span><input type="text" id="title"></label>
+      </div>
+      <label class="field"><span>ملاحظات للماكينة</span><input type="text" id="notes" placeholder="مثلاً: 1000 نسخة، ورق 150 غرام"></label>
+      <div class="row">
+        <button class="btn" type="button" id="saveJob">حفظ هذا العمل</button>
+        <button class="btn alt" type="button" id="reload">تحديث القائمة</button>
+        <button class="btn alt" type="button" id="logout">خروج</button>
+      </div>
+      <p id="dbMsg" class="note" role="status"></p>
+      <div id="jobs" class="jobs"></div>
+    </div>
+  </section>
+</main>
+<main>
+  <section class="panel">
+    <h2>نسبة الحبر لكل مفتاح على الماكينة</h2>
+    <p class="note" style="margin:0 0 10px">تقسيم عرض الصورة على مفاتيح الحبر، من اليسار إلى اليمين. يساعد مسؤول الماكينة على فتح المفاتيح قبل أول ورقة. اقلب الترتيب إذا دخلت الورقة بالاتجاه المعاكس.</p>
+    <div class="zones" id="zones"></div>
+  </section>
+  <section class="panel">
+    <h2>حتى يخرج المطبوع مثل الشاشة</h2>
+    <ul class="tips">
+      <li>صدّر من إليستريتور: File &gt; Export &gt; Export As &gt; PNG أو JPG بدقة 300 ppi وبالحجم الحقيقي.</li>
+      <li>المعاينة هنا محاكاة لحبر الأوفست القياسي (ISO 12647-2). الألوان الفسفورية والأخضر والأزرق الزاهي تظهر باهتة لأنها خارج قدرة الأحبار الأربعة؛ عالجها في التصميم أو بلون Pantone خاص.</li>
+      <li>للأعمال النهائية بالنصوص والأشكال، استعمل سكربت إليستريتور RGB_to_CMYK_Roland200.jsx لأنه يحافظ على النصوص كخطوط حادة وبتحويل ICC الرسمي. هذا التطبيق للصور وللمعاينة والتحقق.</li>
+      <li>كثافات مرجعية تقريبية على الكوشيه: K ‏1.70–1.85، C ‏1.35–1.50، M ‏1.30–1.45، Y ‏1.00–1.10. على الورق العادي أقل بحوالي 0.2.</li>
+      <li>شاشة الهاتف أكثر إشراقاً من الورق. قارن المطبوع ببروفة ورقية تحت إضاءة بيضاء، وخفّض سطوع الهاتف عند المقارنة.</li>
+    </ul>
+  </section>
+</main>
+<footer>المحاكاة تقريبية ومبنية على قيم الأحبار القياسية. منحنى الزنك (CTP) وحالة الماكينة والورق تؤثر في النتيجة الفعلية.</footer>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+/* ==== ENGINE START ==== */
+var Engine = (function(){
+  var D50=[0.9642,1,0.8249];
+  var PAPERS={
+    coated:{name:'ورق كوشيه (FOGRA39)',tac:300,n:2.0,lab:{W:[95,0,-2],C:[55,-37,-50],M:[48,74,-3],Y:[89,-5,93],CM:[24,22,-46],CY:[50,-65,27],MY:[47,68,48],CMY:[23,0,0],K:[16,0,0]}},
+    uncoated:{name:'ورق أوفست عادي (FOGRA29)',tac:260,n:2.4,lab:{W:[95,0,-2],C:[60,-26,-44],M:[56,61,-2],Y:[89,-4,78],CM:[39,10,-36],CY:[55,-41,9],MY:[54,55,26],CMY:[36,0,0],K:[31,1,1]}},
+    news:{name:'ورق جرائد',tac:240,n:2.8,lab:{W:[82,0,3],C:[57,-23,-27],M:[54,44,0],Y:[78,-3,48],CM:[43,5,-19],CY:[53,-28,6],MY:[52,38,15],CMY:[40,0,1],K:[32,1,2]}}
+  };
+  var GCR={light:{s:.45,p:1.5},medium:{s:.2,p:1.2},heavy:{s:0,p:1}};
+  function lab2xyz(L){var fy=(L[0]+16)/116,fx=fy+L[1]/500,fz=fy-L[2]/200;function f(t){return t>6/29?t*t*t:3*(6/29)*(6/29)*(t-4/29);}return[D50[0]*f(fx),D50[1]*f(fy),D50[2]*f(fz)];}
+  function xyz2lab(X){function f(t){return t>0.008856?Math.cbrt(t):7.787*t+16/116;}var fx=f(X[0]/D50[0]),fy=f(X[1]/D50[1]),fz=f(X[2]/D50[2]);return[116*fy-16,500*(fx-fy),200*(fy-fz)];}
+  function s2l(v){v/=255;return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4);}
+  function l2s(v){v=v<=0?0:v>=1?1:v;return 255*(v<=0.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-0.055);}
+  function rgb2xyz(r,g,b){var R=s2l(r),G=s2l(g),B=s2l(b);return[0.4360747*R+0.3850649*G+0.1430804*B,0.2225045*R+0.7168786*G+0.0606169*B,0.0139322*R+0.0971045*G+0.7141733*B];}
+  function xyz2rgb(X){return[l2s(3.1338561*X[0]-1.6168667*X[1]-0.4906146*X[2]),l2s(-0.9787684*X[0]+1.9161415*X[1]+0.0334540*X[2]),l2s(0.0719453*X[0]-0.2289914*X[1]+1.4052427*X[2])];}
+  function cl(v){return v<0?0:v>1?1:v;}
+
+  function Model(paperKey,gcrKey,tac){
+    var P=PAPERS[paperKey],n=P.n,keys=['W','C','M','CM','Y','CY','MY','CMY'];
+    var W=lab2xyz(P.lab.W),Kx=lab2xyz(P.lab.K),prim=[];
+    for(var kb=0;kb<2;kb++)for(var i=0;i<8;i++){var X=lab2xyz(P.lab[keys[i]]);if(kb){X=[X[0]*Kx[0]/W[0],X[1]*Kx[1]/W[1],X[2]*Kx[2]/W[2]];}prim.push([Math.pow(X[0],1/n),Math.pow(X[1],1/n),Math.pow(X[2],1/n)]);}
+    function fwd(c,m,y,k){var x=0,yy=0,z=0;for(var i=0;i<16;i++){var w=((i&1)?c:1-c)*((i&2)?m:1-m)*((i&4)?y:1-y)*((i&8)?k:1-k);if(w===0)continue;var p=prim[i];x+=w*p[0];yy+=w*p[1];z+=w*p[2];}return[Math.pow(x,n),Math.pow(yy,n),Math.pow(z,n)];}
+    var T=tac/100,cmyMax=Math.min(1,Math.max(0,(T-1)/3));
+    var B=fwd(cmyMax,cmyMax,cmyMax,1);
+    function target(r,g,b){var X=rgb2xyz(r,g,b);return xyz2lab([B[0]+X[0]/D50[0]*(W[0]-B[0]),B[1]+X[1]/D50[1]*(W[1]-B[1]),B[2]+X[2]/D50[2]*(W[2]-B[2])]);}
+    function err(x,k,t){var L=xyz2lab(fwd(x[0],x[1],x[2],k));return[L[0]-t[0],L[1]-t[1],L[2]-t[2]];}
+    function solve(t,k,x){
+      x=x.slice();var r=err(x,k,t),e=Math.hypot(r[0],r[1],r[2]),lam=0.01;
+      for(var it=0;it<30&&e>0.2;it++){
+        var J=[[0,0,0],[0,0,0],[0,0,0]];
+        for(var j=0;j<3;j++){var h=x[j]>0.99?-1e-3:1e-3,xx=x.slice();xx[j]+=h;var r2=err(xx,k,t);for(var q=0;q<3;q++)J[q][j]=(r2[q]-r[q])/h;}
+        var A=[[0,0,0],[0,0,0],[0,0,0]],g=[0,0,0];
+        for(var a=0;a<3;a++){for(var b=0;b<3;b++){var s=0;for(var q2=0;q2<3;q2++)s+=J[q2][a]*J[q2][b];A[a][b]=s;}var sg=0;for(var q3=0;q3<3;q3++)sg+=J[q3][a]*r[q3];g[a]=-sg;}
+        for(var d=0;d<3;d++)A[d][d]*=1+lam;
+        var dl=solve3(A,g);if(!dl)break;
+        var nx=[cl(x[0]+dl[0]),cl(x[1]+dl[1]),cl(x[2]+dl[2])],nr=err(nx,k,t),ne=Math.hypot(nr[0],nr[1],nr[2]);
+        if(ne<e){x=nx;r=nr;lam=Math.max(1e-4,lam/3);if(e-ne<0.01){e=ne;break;}e=ne;}else{lam*=4;if(lam>1e3)break;}
+      }
+      return{x:x,e:e};
+    }
+    function solve3(A,b){var det=A[0][0]*(A[1][1]*A[2][2]-A[1][2]*A[2][1])-A[0][1]*(A[1][0]*A[2][2]-A[1][2]*A[2][0])+A[0][2]*(A[1][0]*A[2][1]-A[1][1]*A[2][0]);if(Math.abs(det)<1e-12)return null;
+      function rep(c){var M=A.map(function(r){return r.slice();});for(var i=0;i<3;i++)M[i][c]=b[i];return M[0][0]*(M[1][1]*M[2][2]-M[1][2]*M[2][1])-M[0][1]*(M[1][0]*M[2][2]-M[1][2]*M[2][0])+M[0][2]*(M[1][0]*M[2][1]-M[1][1]*M[2][0]);}
+      return[rep(0)/det,rep(1)/det,rep(2)/det];}
+    var G=GCR[gcrKey];
+    function kOf(r,g,b){var v=1-Math.max(r,g,b)/255;return v<=G.s?0:Math.pow((v-G.s)/(1-G.s),G.p);}
+    function proof(c,m,y,k){return xyz2rgb(fwd(c,m,y,k));}
+    function convert(r,g,b){
+      var t=target(r,g,b),k=kOf(r,g,b),d=1-k||1;
+      var x0=[cl((1-r/255-k)/d),cl((1-g/255-k)/d),cl((1-b/255-k)/d)];
+      var s=solve(t,k,x0),c=s.x[0],m=s.x[1],y=s.x[2],raw=c+m+y+k;
+      if(raw>T&&c+m+y>0){var f=Math.max(0,T-k)/(c+m+y);c*=f;m*=f;y*=f;}
+      var pr=proof(c,m,y,k);
+      return[c,m,y,k,raw,s.e,pr[0],pr[1],pr[2]];
+    }
+    // K-only for neutral pixels
+    var kLut=new Float32Array(256),kPr=new Uint8Array(256);
+    for(var v=0;v<256;v++){var tL=target(v,v,v)[0],lo=0,hi=1;for(var it=0;it<24;it++){var mid=(lo+hi)/2;if(xyz2lab(fwd(0,0,0,mid))[0]>tL)lo=mid;else hi=mid;}var kk=v>=253?0:(lo+hi)/2;kLut[v]=kk;kPr[v]=Math.round(xyz2rgb(fwd(0,0,0,kk))[1]);}
+    return{convert:convert,kLut:kLut,kPr:kPr,tac:tac,paper:P,fwd:fwd,proof:proof};
+  }
+
+  var N=21,STR=9;
+  function buildLut(model){
+    var L=new Float32Array(N*N*N*STR),i=0;
+    for(var b=0;b<N;b++)for(var g=0;g<N;g++)for(var r=0;r<N;r++){var o=model.convert(r*255/(N-1),g*255/(N-1),b*255/(N-1));for(var q=0;q<STR;q++)L[i++]=o[q];}
+    return L;
+  }
+  // returns {cmyk:Uint8Array(4/px,0-255=0-100%), raw:Uint16Array(%), de:Uint8Array, proof:Uint8ClampedArray RGBA}
+  function run(model,lut,src,w,h,grayK,wantExtras){
+    var n=w*h,cmyk=new Uint8Array(n*4),raw=wantExtras?new Uint16Array(n):null,de=wantExtras?new Uint8Array(n):null,pf=wantExtras?new Uint8ClampedArray(n*4):null;
+    var S=(N-1)/255,NN=N*N,out=new Float32Array(STR),kLut=model.kLut,kPr=model.kPr;
+    for(var p=0;p<n;p++){
+      var a=src[p*4+3]/255,r=src[p*4]*a+255*(1-a),g=src[p*4+1]*a+255*(1-a),b=src[p*4+2]*a+255*(1-a);
+      var mx=Math.max(r,g,b),mn=Math.min(r,g,b),j=p*4;
+      if(grayK&&mx-mn<=4){var v=Math.round((r+g+b)/3),kk=kLut[v];cmyk[j]=cmyk[j+1]=cmyk[j+2]=0;cmyk[j+3]=Math.round(kk*255);
+        if(wantExtras){raw[p]=Math.round(kk*100);de[p]=0;pf[j]=pf[j+1]=pf[j+2]=kPr[v];pf[j+3]=255;}continue;}
+      var fr=r*S,fg=g*S,fb=b*S,ir=Math.min(N-2,fr|0),ig=Math.min(N-2,fg|0),ib=Math.min(N-2,fb|0),tr=fr-ir,tg=fg-ig,tb=fb-ib;
+      var i000=((ib*N+ig)*N+ir)*STR,dr=STR,dg=N*STR,db=NN*STR;
+      var w000=(1-tr)*(1-tg)*(1-tb),w100=tr*(1-tg)*(1-tb),w010=(1-tr)*tg*(1-tb),w110=tr*tg*(1-tb),w001=(1-tr)*(1-tg)*tb,w101=tr*(1-tg)*tb,w011=(1-tr)*tg*tb,w111=tr*tg*tb;
+      var L=lut;
+      for(var q=0;q<STR;q++){var o=i000+q;out[q]=w000*L[o]+w100*L[o+dr]+w010*L[o+dg]+w110*L[o+dr+dg]+w001*L[o+db]+w101*L[o+dr+db]+w011*L[o+dg+db]+w111*L[o+dr+dg+db];}
+      cmyk[j]=Math.round(out[0]*255);cmyk[j+1]=Math.round(out[1]*255);cmyk[j+2]=Math.round(out[2]*255);cmyk[j+3]=Math.round(out[3]*255);
+      if(wantExtras){raw[p]=Math.round(out[4]*100);de[p]=Math.min(255,Math.round(out[5]));pf[j]=out[6];pf[j+1]=out[7];pf[j+2]=out[8];pf[j+3]=255;}
+    }
+    return{cmyk:cmyk,raw:raw,de:de,proof:pf};
+  }
+  function tiff(cmyk,w,h,dpi){
+    var nT=14,ifd=8,bps=ifd+2+nT*12+4,xr=bps+8,yr=xr+8,dat=yr+8;
+    var buf=new ArrayBuffer(dat+cmyk.length),dv=new DataView(buf),p=ifd;
+    dv.setUint16(0,0x4949,true);dv.setUint16(2,42,true);dv.setUint32(4,ifd,true);dv.setUint16(p,nT,true);p+=2;
+    function tag(id,type,count,val){dv.setUint16(p,id,true);dv.setUint16(p+2,type,true);dv.setUint32(p+4,count,true);if(type===3&&count===1)dv.setUint16(p+8,val,true);else dv.setUint32(p+8,val,true);p+=12;}
+    tag(256,4,1,w);tag(257,4,1,h);tag(258,3,4,bps);tag(259,3,1,1);tag(262,3,1,5);tag(273,4,1,dat);tag(277,3,1,4);tag(278,4,1,h);tag(279,4,1,cmyk.length);tag(282,5,1,xr);tag(283,5,1,yr);tag(284,3,1,1);tag(296,3,1,2);tag(332,3,1,1);
+    dv.setUint32(p,0,true);
+    for(var i=0;i<4;i++)dv.setUint16(bps+i*2,8,true);
+    dv.setUint32(xr,Math.round(dpi),true);dv.setUint32(xr+4,1,true);dv.setUint32(yr,Math.round(dpi),true);dv.setUint32(yr+4,1,true);
+    new Uint8Array(buf,dat).set(cmyk);
+    return buf;
+  }
+  return{Model:Model,buildLut:buildLut,run:run,tiff:tiff,PAPERS:PAPERS};
+})();
+/* ==== ENGINE END ==== */
+</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d',{willReadFrequently:true});
+const MAXP=1100,MAXEXPORT=7000;
+const VIEWS=[
+  {id:'cmp',t:'مقارنة',dot:null,hint:'اسحب الخط: يسار الشاشة، يمين الطباعة المتوقعة.'},
+  {id:'prf',t:'الطباعة',dot:null,hint:'كما ستخرج تقريباً على الورق المختار.'},
+  {id:'c',t:'سيان C',dot:'var(--c)',hint:'زنك السيان: الأغمق = حبر أكثر.'},
+  {id:'m',t:'ماجنتا M',dot:'var(--m)',hint:'زنك الماجنتا.'},
+  {id:'y',t:'أصفر Y',dot:'var(--y)',hint:'زنك الأصفر.'},
+  {id:'k',t:'أسود K',dot:'#111',hint:'زنك الأسود. النصوص السوداء يجب أن تظهر هنا فقط.'},
+  {id:'tac',t:'كمية الحبر',dot:null,hint:'أخضر قليل، أصفر متوسط، أحمر = تجاوز الحد قبل التصحيح (صُحّح في الملف).'},
+  {id:'gam',t:'خارج النطاق',dot:null,hint:'المناطق الوردية ألوان لا تستطيع الأحبار الأربعة طباعتها كما هي على الشاشة.'}
+];
+const INK={c:[0,160,227],m:[229,0,125],y:[255,216,0],k:[17,18,20]};
+let view='cmp',srcImg=null,srcName='sample',small=null,res=null,model=null,lut=null,stats=null,pending=0;
+
+$('tabs').innerHTML=VIEWS.map(v=>`<button type="button" data-v="${v.id}" aria-pressed="${v.id===view}">${v.dot?`<span class="dot" style="background:${v.dot}"></span>`:''}${v.t}</button>`).join('');
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;for(const x of $('tabs').children)x.setAttribute('aria-pressed',x===b);draw();});
+$('split').addEventListener('input',draw);
+
+function sample(){
+  const c=document.createElement('canvas');c.width=900;c.height=600;const g=c.getContext('2d');g.direction='rtl';
+  g.fillStyle='#fff';g.fillRect(0,0,900,600);
+  const hue=g.createLinearGradient(0,0,900,0);['#ff0000','#ffff00','#00ff00','#00ffff','#0000ff','#ff00ff','#ff0000'].forEach((s,i)=>hue.addColorStop(i/6,s));
+  g.fillStyle=hue;g.fillRect(0,0,900,170);
+  const fade=g.createLinearGradient(0,0,0,170);fade.addColorStop(0,'rgba(255,255,255,0)');fade.addColorStop(1,'rgba(0,0,0,.85)');g.fillStyle=fade;g.fillRect(0,0,900,170);
+  for(let i=0;i<12;i++){const v=Math.round(255-i*255/11);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(i*75,175,75,60);}
+  const sw=[['#00ff66','أخضر فسفوري'],['#0047ff','أزرق كهربائي'],['#ff6a00','برتقالي'],['#e8b896','لون بشرة'],['#7a1f2b','نبيذي'],['#000000','أسود']];
+  sw.forEach((s,i)=>{g.fillStyle=s[0];g.fillRect(20+i*145,255,130,130);g.fillStyle='#111';g.font='600 18px "IBM Plex Sans Arabic",Tahoma';g.textAlign='center';g.fillText(s[1],85+i*145,410);});
+  g.fillStyle='#111';g.textAlign='right';g.font='700 64px "IBM Plex Sans Arabic",Tahoma';g.fillText('مطبعة رولاند 200',880,500);
+  g.font='400 24px "IBM Plex Sans Arabic",Tahoma';g.fillText('نص أسود صغير يجب أن يُطبع على زنك K وحده',880,550);
+  g.fillStyle='#0a0a0a';g.fillRect(20,440,300,140);g.fillStyle='#fff';g.textAlign='center';g.font='700 30px "IBM Plex Sans Arabic",Tahoma';g.fillText('أسود كبير',170,520);
+  return c;
+}
+
+function readSmall(img){
+  const w0=img.naturalWidth||img.width,h0=img.naturalHeight||img.height,s=Math.min(1,MAXP/Math.max(w0,h0));
+  const w=Math.max(1,Math.round(w0*s)),h=Math.max(1,Math.round(h0*s));
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);
+  return{w,h,data:g.getImageData(0,0,w,h).data};
+}
+
+function opts(){const tacMap={coated:300,uncoated:260,news:240};const p=$('paper').value;return{paper:p,gcr:$('gcr').value,tac:tacMap[p],grayK:$('grayk').checked,dpi:Math.max(72,+$('dpi').value||300),keys:Math.min(40,Math.max(4,Math.round(+$('keys').value||20)))};}
+
+function recompute(rebuild){
+  const my=++pending;$('busy').classList.add('on');
+  setTimeout(()=>{
+    if(my!==pending)return;
+    const o=opts();
+    if(rebuild||!model){model=Engine.Model(o.paper,o.gcr,o.tac);lut=Engine.buildLut(model);}
+    res=Engine.run(model,lut,small.data,small.w,small.h,o.grayK,true);
+    stats=calc(o);draw();showStats(o);
+    $('busy').classList.remove('on');
+  },30);
+}
+
+function calc(o){
+  const n=small.w*small.h,cov=[0,0,0,0];let maxRaw=0,over=0,oog=0;
+  const zones=Array.from({length:o.keys},()=>[0,0,0,0]),zc=new Array(o.keys).fill(0);
+  for(let p=0;p<n;p++){const j=p*4,x=p%small.w,z=Math.min(o.keys-1,Math.floor(x*o.keys/small.w));zc[z]++;
+    for(let q=0;q<4;q++){const v=res.cmyk[j+q]/2.55;cov[q]+=v;zones[z][q]+=v;}
+    const r=res.raw[p];if(r>maxRaw)maxRaw=r;if(r>o.tac)over++;if(res.de[p]>8)oog++;}
+  return{cov:cov.map(v=>v/n),maxRaw,over:over/n*100,oog:oog/n*100,zones:zones.map((z,i)=>z.map(v=>zc[i]?v/zc[i]:0))};
+}
+
+function draw(){
+  if(!res)return;const w=small.w,h=small.h;cv.width=w;cv.height=h;
+  const out=ctx.createImageData(w,h),d=out.data,src=small.data,n=w*h;
+  const split=Math.round(w*$('split').value/100),o=opts();
+  $('tagL').style.display=$('tagR').style.display=view==='cmp'?'':'none';
+  $('split').style.display=view==='cmp'?'':'none';
+  $('hint').textContent=VIEWS.find(v=>v.id===view).hint;
+  for(let p=0;p<n;p++){const j=p*4;let r,g,b;
+    if(view==='cmp'||view==='prf'){
+      if(view==='cmp'&&p%w<split){const a=src[j+3]/255;r=src[j]*a+255*(1-a);g=src[j+1]*a+255*(1-a);b=src[j+2]*a+255*(1-a);}
+      else{r=res.proof[j];g=res.proof[j+1];b=res.proof[j+2];}
+    }else if(view.length===1){const q='cmyk'.indexOf(view),v=res.cmyk[j+q]/255,ink=INK[view];r=255-(255-ink[0])*v;g=255-(255-ink[1])*v;b=255-(255-ink[2])*v;}
+    else if(view==='tac'){const t=res.raw[p];if(t>o.tac){r=229;g=0;b=60;}else{const f=t/o.tac;r=f<.5?60+f*2*180:240;g=f<.5?180:180-(f-.5)*2*120;b=60;const l=1-f*.15;r*=l;g*=l;}
+      if(t<3){r=g=b=250;}}
+    else{const yv=.3*res.proof[j]+.59*res.proof[j+1]+.11*res.proof[j+2];if(res.de[p]>8){r=229;g=0;b=125;}else{r=g=b=yv*.6+100;}}
+    d[j]=r;d[j+1]=g;d[j+2]=b;d[j+3]=255;}
+  ctx.putImageData(out,0,0);
+  if(view==='cmp'){ctx.fillStyle='#fff';ctx.fillRect(split-1,0,2,h);}
+}
+
+function showStats(o){
+  const s=stats,fig=(v,l,bad)=>`<div class="fig${bad?' bad':''}"><b>${v}</b><small>${l}</small></div>`;
+  $('figs').innerHTML=fig(Math.min(o.tac,s.maxRaw)+'%','أعلى حبر في الملف (الحد '+o.tac+'%)')+
+    fig(s.over.toFixed(1)+'%','من الصورة كان فوق الحد وصُحّح',s.over>0.5)+
+    fig(s.oog.toFixed(1)+'%','ألوان خارج نطاق الطباعة',s.oog>5)+
+    fig(Math.round(s.cov.reduce((a,b)=>a+b,0))+'%','متوسط تغطية الحبر');
+  const names=['C','M','Y','K'],cols=['var(--c)','var(--m)','var(--y)','#111'];
+  $('cover').innerHTML=s.cov.map((v,i)=>`<div class="bar"><b>${names[i]}</b><div><i style="width:${Math.min(100,v)}%;background:${cols[i]}"></i></div><span>${v.toFixed(1)}%</span></div>`).join('');
+  $('zones').innerHTML=names.map((nm,q)=>`<div class="zrow"><b>${nm}</b><div class="zbars">${s.zones.map(z=>`<i style="height:${Math.max(2,z[q])}%;background:${cols[q]}" title="${z[q].toFixed(0)}%"></i>`).join('')}</div></div>`).join('')+
+    `<div class="znums">${s.zones.map((z,i)=>`<span>${i+1}</span>`).join('')}</div>`;
+  const W=(srcImg.naturalWidth||srcImg.width),H=(srcImg.naturalHeight||srcImg.height);
+  $('sizeNote').textContent=`مقاس الطباعة بهذه الدقة: ${(W/o.dpi*2.54).toFixed(1)} × ${(H/o.dpi*2.54).toFixed(1)} سم (${W}×${H} بكسل).`;
+}
+
+function report(){
+  const o=opts(),s=stats,P=Engine.PAPERS[o.paper],d=new Date(),pad=v=>String(v).padStart(2,'0');
+  const W=(srcImg.naturalWidth||srcImg.width),H=(srcImg.naturalHeight||srcImg.height);
+  const L=[
+    'تقرير الطباعة — أوفست رولاند 200','=================================',
+    'الملف: '+srcName,
+    'التاريخ: '+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes()),
+    'الورق: '+P.name,'حد مجموع الحبر: '+o.tac+'%',
+    'المقاس: '+(W/o.dpi*2.54).toFixed(1)+' × '+(H/o.dpi*2.54).toFixed(1)+' سم بدقة '+o.dpi+' ppi',
+    'GCR: '+$('gcr').selectedOptions[0].textContent,
+    'الرمادي والأسود بالأسود K وحده: '+(o.grayK?'نعم':'لا'),'',
+    'متوسط التغطية:  C '+s.cov[0].toFixed(1)+'%   M '+s.cov[1].toFixed(1)+'%   Y '+s.cov[2].toFixed(1)+'%   K '+s.cov[3].toFixed(1)+'%',
+    'نسبة الصورة التي كانت فوق حد الحبر (صُحّحت): '+s.over.toFixed(1)+'%',
+    'ألوان خارج نطاق الطباعة: '+s.oog.toFixed(1)+'%'+(s.oog>5?'  ← ستخرج أبهت من الشاشة، هذا طبيعي':''),'',
+    'نسبة الحبر لكل مفتاح (من يسار الصورة إلى يمينها):',
+    'مفتاح   C     M     Y     K'
+  ];
+  s.zones.forEach((z,i)=>L.push(String(i+1).padStart(4)+'  '+z.map(v=>String(Math.round(v)).padStart(4)+'%').join(' ')));
+  L.push('','ملاحظات للماكينة:',
+    '* ترتيب الأحبار المعتاد: K ثم C ثم M ثم Y.',
+    '* ماكينة بلونين: الدورة الأولى K + C، والثانية M + Y.',
+    '* كثافات مرجعية تقريبية على الكوشيه: K 1.70-1.85، C 1.35-1.50، M 1.30-1.45، Y 1.00-1.10 (أقل بحوالي 0.2 على الورق العادي).',
+    '* لا ترفع الحبر لتعويض الألوان الباهتة خارج النطاق، فهذا يسبب التبقيع.',
+    '','أُنشئ بتطبيق محوّل CMYK رولاند 200.');
+  return L.join('\r\n');
+}
+
+function say(t,err){$('msg').textContent=t;$('msg').className=err?'err':'';}
+function save(name,data){
+  const blob=data instanceof Blob?data:new Blob([data],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);say('تم تنزيل '+name);
+}
+const base=()=>srcName.replace(/\.[^.]+$/,'');
+$('dlRep').addEventListener('click',()=>save(base()+'_Roland200_تقرير.txt','\uFEFF'+report()));
+$('copyRep').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(report());say('نُسخ التقرير. الصقه في واتساب أو رسالة لمسؤول الماكينة.');}catch(e){say('تعذّر النسخ.',true);}});
+$('dlTiff').addEventListener('click',()=>{
+  const o=opts(),W0=srcImg.naturalWidth||srcImg.width,H0=srcImg.naturalHeight||srcImg.height,s=Math.min(1,MAXEXPORT/Math.max(W0,H0));
+  const w=Math.round(W0*s),h=Math.round(H0*s);say('جارٍ تجهيز الملف بالحجم الكامل '+w+'×'+h+'…');
+  setTimeout(()=>{
+    const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(srcImg,0,0,w,h);
+    const r=Engine.run(model,lut,g.getImageData(0,0,w,h).data,w,h,o.grayK,false);
+    save(base()+'_CMYK_Roland200.tif',new Blob([Engine.tiff(r.cmyk,w,h,o.dpi*s)]));
+  },30);
+});
+
+$('file').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{srcImg=img;srcName=f.name;small=readSmall(img);$('sampleNote').hidden=true;say('');recompute(false);};
+  img.onerror=()=>say('لا يمكن قراءة هذه الصورة. استعمل JPG أو PNG.',true);
+  img.src=url;
+});
+['paper','gcr'].forEach(id=>$(id).addEventListener('change',()=>recompute(true)));
+$('grayk').addEventListener('change',()=>recompute(false));
+['dpi','keys'].forEach(id=>$(id).addEventListener('change',()=>{if(!res)return;const o=opts();stats=calc(o);showStats(o);}));
+
+const start=()=>{srcImg=sample();srcName='sample.png';small=readSmall(srcImg);recompute(true);};
+(document.fonts?document.fonts.ready:Promise.resolve()).then(start,start);
+
+/* ===== Supabase: الأعمال المحفوظة ===== */
+const CFG=window.APP_CONFIG||{},STATUS={new:'جديد',printing:'قيد الطباعة',done:'طُبع'};
+let sb=null,user=null;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dbSay=(t,err)=>{$('dbMsg').textContent=t;$('dbMsg').style.color=err?'var(--warn)':'';};
+function dbUI(){
+  const ok=!!sb;$('login').hidden=!ok||!!user;$('dbOn').hidden=!ok||!user;
+  $('dbState').textContent=!ok?'قاعدة البيانات غير مضبوطة: ضع رابط Supabase والمفتاح في ملف config.js.':user?('مسجّل باسم '+user.email):'سجّل الدخول لحفظ الأعمال ومشاركتها مع مسؤول الماكينة.';
+}
+function thumb(){
+  const s=Math.min(1,360/Math.max(cv.width,cv.height)),c=document.createElement('canvas');
+  c.width=Math.round(cv.width*s);c.height=Math.round(cv.height*s);
+  const pv=view;view='prf';draw();c.getContext('2d').drawImage(cv,0,0,c.width,c.height);view=pv;draw();
+  return c.toDataURL('image/jpeg',0.7);
+}
+async function loadJobs(){
+  const {data,error}=await sb.from('print_jobs').select('id,created_at,client,title,notes,paper,tac,cov_c,cov_m,cov_y,cov_k,oog_pct,status,preview,report').order('created_at',{ascending:false}).limit(40);
+  if(error){dbSay('تعذّر تحميل الأعمال: '+error.message,true);return;}
+  $('jobs').innerHTML=data.length?data.map(j=>`<article class="job" data-id="${esc(j.id)}">
+    <img alt="" src="${/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(j.preview||'')?j.preview:''}">
+    <div><h3>${esc(j.title)}</h3>
+      <p>${esc(j.client||'بدون اسم زبون')} · ${esc(new Date(j.created_at).toLocaleString('ar'))}</p>
+      <p>${esc(Engine.PAPERS[j.paper]?.name||j.paper)} · حبر ${esc(j.tac)}% · C ${esc(Math.round(j.cov_c))} M ${esc(Math.round(j.cov_m))} Y ${esc(Math.round(j.cov_y))} K ${esc(Math.round(j.cov_k))}</p>
+      ${j.notes?`<p>${esc(j.notes)}</p>`:''}
+      <div class="row"><select aria-label="الحالة" data-st>${Object.entries(STATUS).map(([k,v])=>`<option value="${k}"${k===j.status?' selected':''}>${v}</option>`).join('')}</select></div>
+      <details><summary>التقرير</summary><pre>${esc(j.report)}</pre></details>
+    </div></article>`).join(''):'<p class="note">لا توجد أعمال محفوظة بعد.</p>';
+}
+$('jobs').addEventListener('change',async e=>{
+  if(!e.target.matches('[data-st]'))return;const id=e.target.closest('.job').dataset.id;
+  const {error}=await sb.from('print_jobs').update({status:e.target.value}).eq('id',id);
+  dbSay(error?'تعذّر تحديث الحالة: '+error.message:'تم تحديث الحالة.',!!error);
+});
+$('saveJob').addEventListener('click',async()=>{
+  if(!stats){dbSay('اختر صورة أولاً.',true);return;}
+  const o=opts(),W=srcImg.naturalWidth||srcImg.width,H=srcImg.naturalHeight||srcImg.height;
+  const row={client:$('client').value.trim()||null,title:$('title').value.trim()||base(),notes:$('notes').value.trim()||null,
+    paper:o.paper,tac:o.tac,gcr:o.gcr,gray_k:o.grayK,dpi:o.dpi,width_px:W,height_px:H,
+    cov_c:stats.cov[0],cov_m:stats.cov[1],cov_y:stats.cov[2],cov_k:stats.cov[3],over_pct:stats.over,oog_pct:stats.oog,
+    ink_zones:stats.zones.map(z=>z.map(v=>Math.round(v))),report:report(),preview:thumb()};
+  $('saveJob').disabled=true;dbSay('جارٍ الحفظ…');
+  const {error}=await sb.from('print_jobs').insert(row);
+  $('saveJob').disabled=false;
+  if(error){dbSay('تعذّر الحفظ: '+error.message,true);return;}
+  dbSay('حُفظ العمل. يستطيع مسؤول الماكينة رؤيته من هاتفه.');loadJobs();
+});
+$('reload').addEventListener('click',loadJobs);
+$('login').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});
+  if(error){$('dbState').textContent='الدخول لم ينجح: '+error.message;}
+});
+$('logout').addEventListener('click',()=>sb.auth.signOut());
+if(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY&&!/YOUR_/.test(CFG.SUPABASE_URL)&&window.supabase){
+  sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY);
+  sb.auth.onAuthStateChange((_e,session)=>{user=session?.user||null;dbUI();if(user)loadJobs();});
+}
+dbUI();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+
+</body>
+</html>
