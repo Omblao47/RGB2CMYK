@@ -55,11 +55,20 @@ h2{margin:0 0 14px;font-size:18px;font-weight:500}
 .readout b{font-weight:500}
 .readout .sw{width:22px;height:22px;border-radius:6px;border:1px solid var(--line)}
 .readout .hint{color:var(--mut);font-size:14px}
-.papers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.papers{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
 .papers button{min-height:64px;border-radius:16px;border:1px solid var(--line);background:var(--card2);cursor:pointer;padding:8px;display:grid;gap:2px;align-content:center}
 .papers button b{font-weight:500;font-size:15px}
 .papers button small{color:var(--mut);font-size:12.5px}
 .papers button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.recipe{margin-top:14px;background:var(--card2);border-radius:16px;padding:14px}
+.recipe h3{margin:0 0 10px;font-size:15px;font-weight:500}
+.recipe dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;font-size:14px}
+.recipe dt{color:var(--mut)}
+.recipe dd{margin:0}
+.dens{display:flex;gap:12px;flex-wrap:wrap;direction:ltr;justify-content:flex-end}
+.dens span{display:inline-flex;align-items:center;gap:5px}
+.dens i{width:10px;height:10px;border-radius:50%}
+.recipe p{margin:10px 0 0;font-size:13.5px;color:var(--mut)}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
 .st{background:var(--card2);border-radius:16px;padding:12px 14px}
 .st b{display:block;font-size:28px;line-height:1.1;font-weight:500}
@@ -150,6 +159,7 @@ footer{color:var(--mut);font-size:12.5px;padding:22px 0 30px}
     <div class="card">
       <h2>الورق</h2>
       <div class="papers" id="papers"></div>
+      <div class="recipe" id="recipe"></div>
       <div class="stats" id="stats"></div>
       <div class="cov" id="cov"></div>
     </div>
@@ -217,9 +227,11 @@ footer{color:var(--mut);font-size:12.5px;padding:22px 0 30px}
 var Engine = (function(){
   var D50=[0.9642,1,0.8249];
   var PAPERS={
-    coated:{name:'ورق كوشيه (FOGRA39)',tac:300,n:2.0,lab:{W:[95,0,-2],C:[55,-37,-50],M:[48,74,-3],Y:[89,-5,93],CM:[24,22,-46],CY:[50,-65,27],MY:[47,68,48],CMY:[23,0,0],K:[16,0,0]}},
-    uncoated:{name:'ورق أوفست عادي (FOGRA29)',tac:260,n:2.4,lab:{W:[95,0,-2],C:[60,-26,-44],M:[56,61,-2],Y:[89,-4,78],CM:[39,10,-36],CY:[55,-41,9],MY:[54,55,26],CMY:[36,0,0],K:[31,1,1]}},
-    news:{name:'ورق جرائد',tac:240,n:2.8,lab:{W:[82,0,3],C:[57,-23,-27],M:[54,44,0],Y:[78,-3,48],CM:[43,5,-19],CY:[53,-28,6],MY:[52,38,15],CMY:[40,0,1],K:[32,1,2]}}
+    coated:{name:'ورق كوشيه (Papier couché)',tac:300,n:2.0,lab:{W:[95,0,-2],C:[55,-37,-50],M:[48,74,-3],Y:[89,-5,93],CM:[24,22,-46],CY:[50,-65,27],MY:[47,68,48],CMY:[23,0,0],K:[16,0,0]}},
+    gris:{name:'كرتون ظهر رمادي (Blanc gris)',tac:300,n:2.15,lab:{W:[92,0,0],C:[55,-37,-50],M:[48,74,-3],Y:[89,-5,93],CM:[24,22,-46],CY:[50,-65,27],MY:[47,68,48],CMY:[23,0,0],K:[18,0,0]}},
+    bois:{name:'كرتون ظهر خشبي (Blanc bois)',tac:300,n:2.05,lab:{W:[93,0,1],C:[55,-37,-50],M:[48,74,-3],Y:[89,-5,93],CM:[24,22,-46],CY:[50,-65,27],MY:[47,68,48],CMY:[23,0,0],K:[16,0,0]}},
+    auto:{name:'أوتوكولون (Autocollant)',tac:280,n:2.1,lab:{W:[94,0,-3],C:[55,-37,-50],M:[48,74,-3],Y:[89,-5,93],CM:[24,22,-46],CY:[50,-65,27],MY:[47,68,48],CMY:[23,0,0],K:[18,0,0]}},
+    extra:{name:'إكسترا بلون (Offset extra blanc)',tac:280,n:2.45,lab:{W:[94,2,-8],C:[60,-26,-44],M:[56,61,-2],Y:[89,-4,78],CM:[39,10,-36],CY:[55,-41,9],MY:[54,55,26],CMY:[36,0,0],K:[31,1,1]}}
   };
   var GCR={light:{s:.45,p:1.5},medium:{s:.2,p:1.2},heavy:{s:0,p:1}};
   function lab2xyz(L){var fy=(L[0]+16)/116,fx=fy+L[1]/500,fz=fy-L[2]/200;function f(t){return t>6/29?t*t*t:3*(6/29)*(6/29)*(t-4/29);}return[D50[0]*f(fx),D50[1]*f(fy),D50[2]*f(fz)];}
@@ -328,13 +340,18 @@ const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d',{willReadFrequently:true});
 const MAXP=1100,MAXEXPORT=7000;
 const INKS=[{k:'c',n:'سيان',col:'var(--c)',hex:'#00a6e8'},{k:'m',n:'ماجنتا',col:'var(--m)',hex:'#ec008c'},{k:'y',n:'أصفر',col:'var(--y)',hex:'#ffe100'},{k:'k',n:'أسود',col:'var(--k)',hex:'#f3efe7'}];
-const PAPERS=[{id:'coated',n:'كوشيه',s:'لامع أو مطفي',tac:300},{id:'uncoated',n:'أوفست عادي',s:'ورق كتابة',tac:260},{id:'news',n:'جرائد',s:'ورق خفيف',tac:240}];
+const PAPERS=[
+ {id:'coated',n:'كوشيه',s:'Papier couché',tac:300,gcr:'medium',prof:'Coated FOGRA39',tvi:'13–16%',den:[1.45,1.40,1.05,1.80],lpi:'150–175',rich:'C40 M30 Y30 K100',powder:'ناعمة 15–20 ميكرون، قليلة',water:'pH 4.8–5.3، ماء قليل',tip:'اللامع يجف ببطء: لا تقلبه قبل أن يجف. المطفي يُخدش بسهولة، فزد البودرة قليلاً.'},
+ {id:'gris',n:'كرتون رمادي',s:'Blanc gris',tac:300,gcr:'medium',prof:'Coated FOGRA39',tvi:'15–18%',den:[1.40,1.35,1.00,1.70],lpi:'150',rich:'C40 M30 Y30 K100',powder:'خشنة 30–40 ميكرون، متوسطة',water:'pH 4.8–5.3، ماء متوسط',tip:'اضبط سماكة الكرتون في الماكينة بدقة. تجنّب الدرجات الفاتحة جداً تحت 5%. لا يُطبع على الظهر الرمادي.'},
+ {id:'bois',n:'كرتون خشبي',s:'Blanc bois',tac:300,gcr:'medium',prof:'Coated FOGRA39',tvi:'14–17%',den:[1.45,1.40,1.05,1.75],lpi:'150–175',rich:'C40 M30 Y30 K100',powder:'خشنة 30–40 ميكرون',water:'pH 4.8–5.3',tip:'سطحه قريب من الكوشيه. الورنيش بعد الطباعة يحمي اللون عند الطي والقص.'},
+ {id:'auto',n:'أوتوكولون',s:'Autocollant',tac:280,gcr:'heavy',prof:'Coated FOGRA39',tvi:'14–17%',den:[1.40,1.35,1.00,1.70],lpi:'150',rich:'C40 M30 Y30 K100',powder:'ناعمة وقليلة، ورصّات صغيرة',water:'أقل ما يمكن',tip:'أحبار تجف بالأكسدة. اترك الورق 24 ساعة في المطبعة قبل الطباعة. اترك 2 مم بين التصميم وخط القص.'},
+ {id:'extra',n:'إكسترا بلون',s:'Offset extra blanc',tac:280,gcr:'heavy',prof:'PSO Uncoated v3 (FOGRA52)',tvi:'18–22%',den:[1.10,1.05,1.00,1.35],lpi:'133–150',rich:'C30 M20 Y20 K100',powder:'قليلة أو بدون',water:'ماء أكثر قليلاً من الكوشيه',tip:'الألوان أهدأ بطبيعتها. لا ترفع الحبر لتعويضها، فهذا يسبب التبقيع والتسرّب إلى الظهر.'}];
 const QUICK=[['C + M',[1,1,0,0]],['C + Y',[1,0,1,0]],['M + Y',[0,1,1,0]],['C + M + Y',[1,1,1,0]],['الكل',[1,1,1,1]]];
 let mask=[1,1,1,1],mode='print',paper='coated',srcImg=null,srcName='sample.png',small=null,res=null,model=null,lut=null,stats=null,pending=0,probe=null;
 
 $('inks').innerHTML=INKS.map((x,i)=>`<button type="button" class="inkb" data-i="${i}" aria-pressed="true" style="--col:${x.col}"><span class="tick">✓</span><div class="disc">${x.k.toUpperCase()}</div><span>${x.n}</span></button>`).join('');
 $('quick').innerHTML=QUICK.map((q,i)=>`<button type="button" data-q="${i}">${q[0]}</button>`).join('');
-$('papers').innerHTML=PAPERS.map(p=>`<button type="button" data-p="${p.id}" aria-pressed="${p.id===paper}"><b>${p.n}</b><small>${p.s} · <bdi dir="ltr">${p.tac}%</bdi></small></button>`).join('');
+$('papers').innerHTML=PAPERS.map(p=>`<button type="button" data-p="${p.id}" aria-pressed="${p.id===paper}"><b>${p.n}</b><small>${p.s}</small></button>`).join('');
 
 function setMask(m){if(!m.some(Boolean))return;mask=m;$('inks').querySelectorAll('.inkb').forEach((b,i)=>b.setAttribute('aria-pressed',!!mask[i]));if(mode!=='print')setMode('print');else draw();}
 $('inks').addEventListener('click',e=>{const b=e.target.closest('.inkb');if(!b)return;const m=mask.slice(),i=+b.dataset.i;m[i]=m[i]?0:1;if(!m.some(Boolean)){say('اترك حبراً واحداً على الأقل.',true);return;}setMask(m);});
@@ -342,7 +359,10 @@ $('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 function setMode(m){mode=m;$('vScreen').setAttribute('aria-pressed',m==='screen');$('vPrint').setAttribute('aria-pressed',m==='print');$('inks').classList.toggle('off',m==='screen');draw();}
 $('vScreen').addEventListener('click',()=>setMode('screen'));
 $('vPrint').addEventListener('click',()=>setMode('print'));
-$('papers').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;paper=b.dataset.p;$('papers').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));recompute(true);});
+function showRecipe(){const p=PAPERS.find(x=>x.id===paper);
+  $('recipe').innerHTML=`<h3>خلطة ${p.n}</h3><dl><dt>البروفايل</dt><dd><bdi>${p.prof}</bdi></dd><dt>حد الحبر</dt><dd><bdi dir="ltr">${p.tac}%</bdi></dd><dt>GCR</dt><dd>${{light:'خفيف',medium:'متوسط',heavy:'قوي'}[p.gcr]}</dd><dt>كسب النقطة (50%)</dt><dd><bdi dir="ltr">${p.tvi}</bdi></dd><dt>الكثافات</dt><dd><div class="dens">${INKS.map((k,i)=>`<span><i style="background:${k.col}"></i>${k.k.toUpperCase()} ${p.den[i].toFixed(2)}</span>`).join('')}</div></dd><dt>الأسود الغني</dt><dd><bdi dir="ltr">${p.rich}</bdi></dd><dt>الشبكة</dt><dd><bdi dir="ltr">${p.lpi} lpi</bdi></dd><dt>البودرة</dt><dd>${p.powder}</dd><dt>الترطيب</dt><dd>${p.water}</dd></dl><p>${p.tip}</p>`;}
+$('papers').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;paper=b.dataset.p;$('papers').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('gcr').value=PAPERS.find(x=>x.id===paper).gcr;showRecipe();recompute(true);});
+showRecipe();
 
 function sample(){
   const c=document.createElement('canvas');c.width=900;c.height=600;const g=c.getContext('2d');g.direction='rtl';
@@ -393,7 +413,7 @@ new ResizeObserver(()=>{if(probe&&res)readAt(probe.x,probe.y);}).observe(cv);
 
 function showStats(o){
   const s=stats,st=(v,l,bad)=>`<div class="st${bad?' bad':''}"><b>${v}</b><small>${l}</small></div>`,W=srcImg.naturalWidth||srcImg.width,H=srcImg.naturalHeight||srcImg.height;
-  $('stats').innerHTML=st(Math.round(s.cov.reduce((a,b)=>a+b,0))+'%','متوسط الحبر الكلي')+st(Math.min(o.tac,s.maxRaw)+'%','أعلى حبر في نقطة، والحد '+o.tac+'\u200F%')+
+  $('stats').innerHTML=st(Math.round(s.cov.reduce((a,b)=>a+b,0))+'%','متوسط الحبر الكلي')+st(Math.min(o.tac,s.maxRaw)+'%','أعلى حبر في نقطة، والحد <bdi dir="ltr">'+o.tac+'%</bdi>')+
     st(s.oog.toFixed(1)+'%','خارج نطاق الطباعة',s.oog>5)+st((W/o.dpi*2.54).toFixed(1)+'×'+(H/o.dpi*2.54).toFixed(1),'المقاس بالسنتيمتر');
   $('cov').innerHTML=INKS.map((k,i)=>`<div class="cv"><span class="d" style="background:${k.col}"></span><div class="t"><i style="width:${Math.min(100,s.cov[i])}%;background:${k.col}"></i></div><span>${s.cov[i].toFixed(1)}%</span></div>`).join('');
   $('zones').innerHTML=INKS.map((k,q)=>`<div class="zrow"><span class="d" style="background:${k.col}"></span><div class="zbars">${s.zones.map(z=>`<i style="height:${Math.max(3,z[q])}%;background:${k.col}"></i>`).join('')}</div></div>`).join('')+`<div class="znum">${s.zones.map((z,i)=>`<span>${i+1}</span>`).join('')}</div>`;
@@ -403,7 +423,7 @@ function showStats(o){
 function report(){
   const o=opts(),s=stats,P=Engine.PAPERS[o.paper],d=new Date(),pad=v=>String(v).padStart(2,'0'),W=srcImg.naturalWidth||srcImg.width,H=srcImg.naturalHeight||srcImg.height;
   const L=['تقرير الطباعة — أوفست رولاند 200','=================================','الملف: '+srcName,'التاريخ: '+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes()),
-    'الورق: '+P.name,'حد مجموع الحبر: '+o.tac+'%','المقاس: '+(W/o.dpi*2.54).toFixed(1)+' × '+(H/o.dpi*2.54).toFixed(1)+' سم بدقة '+o.dpi+' ppi','GCR: '+$('gcr').selectedOptions[0].textContent,'الرمادي والأسود بالأسود K وحده: '+(o.grayK?'نعم':'لا'),'',
+    'الورق: '+P.name,(()=>{const r=PAPERS.find(x=>x.id===o.paper);return 'البروفايل: '+r.prof+' | كسب النقطة: '+r.tvi+'\r\nالكثافات: C '+r.den[0].toFixed(2)+'  M '+r.den[1].toFixed(2)+'  Y '+r.den[2].toFixed(2)+'  K '+r.den[3].toFixed(2)+'\r\nالبودرة: '+r.powder+' | الترطيب: '+r.water+'\r\nملاحظة: '+r.tip;})(),'حد مجموع الحبر: '+o.tac+'%','المقاس: '+(W/o.dpi*2.54).toFixed(1)+' × '+(H/o.dpi*2.54).toFixed(1)+' سم بدقة '+o.dpi+' ppi','GCR: '+$('gcr').selectedOptions[0].textContent,'الرمادي والأسود بالأسود K وحده: '+(o.grayK?'نعم':'لا'),'',
     'متوسط التغطية:  C '+s.cov[0].toFixed(1)+'%   M '+s.cov[1].toFixed(1)+'%   Y '+s.cov[2].toFixed(1)+'%   K '+s.cov[3].toFixed(1)+'%',
     'ألوان خارج نطاق الطباعة: '+s.oog.toFixed(1)+'%'+(s.oog>5?'  (ستخرج أبهت من الشاشة، وهذا طبيعي)':''),'','نسبة الحبر لكل مفتاح (من يسار الصورة إلى يمينها):','مفتاح    C     M     Y     K'];
   s.zones.forEach((z,i)=>L.push(String(i+1).padStart(4)+'  '+z.map(v=>String(Math.round(v)).padStart(4)+'%').join(' ')));
