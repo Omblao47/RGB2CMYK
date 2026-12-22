@@ -96,6 +96,13 @@ section.card{margin-top:18px}
 .zbars i{flex:1;min-width:2px;border-radius:3px 3px 1px 1px;position:relative}
 .znum{display:flex;gap:3px;padding-inline:4px;margin-left:32px;font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
 .znum span{flex:1;text-align:center}
+.kin{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.kin .field{margin:0}.kin .field>span{font-size:12.5px}
+.kinfo{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--card2);font-size:15px}
+.kinfo b{font-weight:500;font-size:20px}
+.kinfo .w{color:var(--warn)}
+.zbars i.off{background:repeating-linear-gradient(45deg,var(--line) 0 3px,transparent 3px 6px)!important;height:100%!important}
+.znum span.on{color:var(--ink);font-weight:500}
 .ztable{overflow-x:auto;margin-top:12px}
 .ztable table{border-collapse:collapse;font-size:13px;direction:ltr;width:100%;font-variant-numeric:tabular-nums}
 .ztable th,.ztable td{padding:6px 8px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -176,7 +183,13 @@ footer{color:var(--mut);font-size:12.5px;padding:22px 0 30px}
 </div>
 
 <section class="card">
-  <div class="zhead"><h2 style="margin:0">مفاتيح الحبر</h2><p>نسبة كل حبر على عرض الورقة، من اليسار إلى اليمين.</p></div>
+  <div class="zhead"><h2 style="margin:0">حنفيات الحبر</h2><p>الورقة في وسط الماكينة. الحنفيات مرقّمة من اليسار.</p></div>
+  <div class="kin">
+    <label class="field"><span>عرض الورقة (سم)</span><input type="number" id="sheetW" value="50" min="5" max="200" step="0.5" inputmode="decimal"></label>
+    <label class="field"><span>عدد الحنفيات</span><input type="number" id="keys" value="24" min="4" max="60"></label>
+    <label class="field"><span>عرض الماكينة (سم)</span><input type="number" id="pressW" value="75" min="20" max="200" step="0.5" inputmode="decimal"></label>
+  </div>
+  <div class="kinfo" id="keyInfo"></div>
   <div class="zgrid" id="zones"></div>
   <details class="ztable"><summary class="note" style="cursor:pointer">عرض الأرقام بالتفصيل</summary><div id="ztable"></div></details>
 </section>
@@ -189,9 +202,8 @@ footer{color:var(--mut);font-size:12.5px;padding:22px 0 30px}
   <label class="field"><span>استبدال الرمادي بالأسود (GCR)</span>
     <select id="gcr"><option value="light">خفيف: ألوان أغنى</option><option value="medium" selected>متوسط: الأنسب لأغلب الأعمال</option><option value="heavy">قوي: ثبات أكبر على الماكينة</option></select>
   </label>
-  <div class="two">
+  <div>
     <label class="field"><span>الدقة (ppi)</span><input type="number" id="dpi" value="300" min="72" max="1200"></label>
-    <label class="field"><span>عدد مفاتيح الحبر</span><input type="number" id="keys" value="20" min="4" max="40"></label>
   </div>
   <p class="note" id="sizeNote"></p>
 </details>
@@ -379,8 +391,9 @@ function sample(){
   return c;
 }
 function readSmall(img){const w0=img.naturalWidth||img.width,h0=img.naturalHeight||img.height,s=Math.min(1,MAXP/Math.max(w0,h0));const w=Math.max(1,Math.round(w0*s)),h=Math.max(1,Math.round(h0*s));const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);return{w,h,data:g.getImageData(0,0,w,h).data};}
-function opts(){const P=PAPERS.find(p=>p.id===paper);return{paper,gcr:$('gcr').value,tac:P.tac,grayK:$('grayk').checked,dpi:Math.max(72,+$('dpi').value||300),keys:Math.min(40,Math.max(4,Math.round(+$('keys').value||20)))};}
+function opts(){const P=PAPERS.find(p=>p.id===paper);return{paper,gcr:$('gcr').value,tac:P.tac,grayK:$('grayk').checked,dpi:Math.max(72,+$('dpi').value||300),keys:Math.min(60,Math.max(4,Math.round(+$('keys').value||24))),pressW:Math.max(20,+$('pressW').value||75),sheetW:Math.max(1,+$('sheetW').value||50)};}
 
+function autoSheet(){const W=srcImg.naturalWidth||srcImg.width,cm=W/(Math.max(72,+$('dpi').value||300))*2.54;if(cm>=5&&cm<=200)$('sheetW').value=Math.round(cm*2)/2;}
 function recompute(rebuild){
   const my=++pending;$('busy').classList.add('on');
   setTimeout(()=>{if(my!==pending)return;const o=opts();
@@ -390,12 +403,20 @@ function recompute(rebuild){
 }
 function calc(o){
   const n=small.w*small.h,cov=[0,0,0,0];let maxRaw=0,over=0,oog=0,sum=0;
-  const zones=Array.from({length:o.keys},()=>[0,0,0,0]),zc=new Array(o.keys).fill(0);
-  for(let p=0;p<n;p++){const j=p*4,z=Math.min(o.keys-1,Math.floor((p%small.w)*o.keys/small.w));zc[z]++;
-    for(let q=0;q<4;q++){const v=res.cmyk[j+q]/2.55;cov[q]+=v;zones[z][q]+=v;}
+  const W=small.w,col=new Float64Array(W*4);
+  for(let p=0;p<n;p++){const j=p*4,x=p%W;
+    for(let q=0;q<4;q++){const v=res.cmyk[j+q]/2.55;cov[q]+=v;col[x*4+q]+=v;}
     const r=res.raw[p];if(r>maxRaw)maxRaw=r;if(r>o.tac)over++;if(res.de[p]>8)oog++;}
-  return{cov:cov.map(v=>v/n),maxRaw,over:over/n*100,oog:oog/n*100,zones:zones.map((z,i)=>z.map(v=>zc[i]?v/zc[i]:0))};
+  for(let i=0;i<col.length;i++)col[i]/=small.h;
+  const K=keyMap(o.keys,o.pressW,o.sheetW),zones=K.keys.map(k=>{if(!k)return null;const x0=Math.floor(k.a*W),x1=Math.max(x0+1,Math.ceil(k.b*W)),z=[0,0,0,0];
+    for(let x=x0;x<Math.min(W,x1);x++)for(let q=0;q<4;q++)z[q]+=col[x*4+q];return z.map(v=>v/Math.max(1,Math.min(W,x1)-x0)*k.f);});
+  return{cov:cov.map(v=>v/n),maxRaw,over:over/n*100,oog:oog/n*100,zones,K};
 }
+/* الورقة في الوسط: أي حنفيات تقع تحتها، وأي جزء من الورقة تحت كل حنفية */
+function keyMap(N,press,sheet){const w=press/N,L=(press-sheet)/2,R=L+sheet,keys=[];let first=0,last=0;
+  for(let i=0;i<N;i++){const a=i*w,b=a+w,lo=Math.max(a,L),hi=Math.min(b,R);
+    if(hi-lo>0.0001){keys.push({a:(lo-L)/sheet,b:(hi-L)/sheet,f:(hi-lo)/w});if(!first)first=i+1;last=i+1;}else keys.push(null);}
+  return{keys,first,last,w,L,over:sheet>press+0.001};}
 function draw(){
   if(!res)return;const w=small.w,h=small.h,n=w*h;cv.width=w;cv.height=h;
   const out=ctx.createImageData(w,h),d=out.data,src=small.data,o=opts();
@@ -419,8 +440,11 @@ function showStats(o){
   $('stats').innerHTML=st(Math.round(s.cov.reduce((a,b)=>a+b,0))+'%','متوسط الحبر الكلي')+st(Math.min(o.tac,s.maxRaw)+'%','أعلى حبر في نقطة، والحد <bdi dir="ltr">'+o.tac+'%</bdi>')+
     st(s.oog.toFixed(1)+'%','خارج نطاق الطباعة',s.oog>5)+st((W/o.dpi*2.54).toFixed(1)+'×'+(H/o.dpi*2.54).toFixed(1),'المقاس بالسنتيمتر');
   $('cov').innerHTML=INKS.map((k,i)=>`<div class="cv"><span class="d" style="background:${k.col}"></span><div class="t"><i style="width:${Math.min(100,s.cov[i])}%;background:${k.col}"></i></div><span>${s.cov[i].toFixed(1)}%</span></div>`).join('');
-  $('zones').innerHTML=INKS.map((k,q)=>`<div class="zrow"><span class="d" style="background:${k.col}"></span><div class="zbars">${s.zones.map(z=>`<i style="height:${Math.max(3,z[q])}%;background:${k.col}"></i>`).join('')}</div></div>`).join('')+`<div class="znum">${s.zones.map((z,i)=>`<span>${i+1}</span>`).join('')}</div>`;
-  $('ztable').innerHTML=`<table><thead><tr><th>مفتاح</th>${INKS.map(k=>`<th>${k.k.toUpperCase()}</th>`).join('')}</tr></thead><tbody>${s.zones.map((z,i)=>`<tr><td>${i+1}</td>${z.map(v=>`<td>${Math.round(v)}%</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const K=s.K,open=K.first?K.last-K.first+1:0;
+  $('keyInfo').innerHTML=K.over?`<span class="w">الورقة أعرض من الماكينة (${o.pressW} سم).</span>`:
+    `الحنفيات المفتوحة: <b>من ${K.first} إلى ${K.last}</b> (${open} حنفية)<br><span class="note">${K.first>1?`المغلقة: 1–${K.first-1} و ${K.last+1}–${o.keys} · `:'كل الحنفيات مفتوحة · '}عرض الحنفية ${(K.w*10).toFixed(2)} مم · الورقة تبدأ على بعد ${K.L.toFixed(1)} سم من الحافة</span>`;
+  $('zones').innerHTML=INKS.map((k,q)=>`<div class="zrow"><span class="d" style="background:${k.col}"></span><div class="zbars">${s.zones.map(z=>z?`<i style="height:${Math.max(3,z[q])}%;background:${k.col}"></i>`:'<i class="off"></i>').join('')}</div></div>`).join('')+`<div class="znum">${s.zones.map((z,i)=>`<span${z?' class="on"':''}>${i+1}</span>`).join('')}</div>`;
+  $('ztable').innerHTML=`<table><thead><tr><th>حنفية</th>${INKS.map(k=>`<th>${k.k.toUpperCase()}</th>`).join('')}</tr></thead><tbody>${s.zones.map((z,i)=>z?`<tr><td>${i+1}</td>${z.map(v=>`<td>${Math.round(v)}%</td>`).join('')}</tr>`:'').join('')}</tbody></table>`;
   $('sizeNote').textContent=`${W}×${H} بكسل. بدقة ${o.dpi} ppi يطبع بمقاس ${(W/o.dpi*2.54).toFixed(1)} × ${(H/o.dpi*2.54).toFixed(1)} سم.`;
 }
 function report(){
@@ -428,8 +452,8 @@ function report(){
   const L=['تقرير الطباعة — أوفست رولاند 200','=================================','الملف: '+srcName,'التاريخ: '+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes()),
     'الورق: '+P.name,(()=>{const r=RECIPES[o.paper];return 'البروفايل: '+r.prof+' | كسب النقطة: '+r.tvi+'\r\nالكثافات: C '+r.den[0].toFixed(2)+'  M '+r.den[1].toFixed(2)+'  Y '+r.den[2].toFixed(2)+'  K '+r.den[3].toFixed(2)+'\r\nالبودرة: '+r.powder+' | الترطيب: '+r.water+'\r\nملاحظة: '+r.tip;})(),'حد مجموع الحبر: '+o.tac+'%','المقاس: '+(W/o.dpi*2.54).toFixed(1)+' × '+(H/o.dpi*2.54).toFixed(1)+' سم بدقة '+o.dpi+' ppi','GCR: '+$('gcr').selectedOptions[0].textContent,'الرمادي والأسود بالأسود K وحده: '+(o.grayK?'نعم':'لا'),'',
     'متوسط التغطية:  C '+s.cov[0].toFixed(1)+'%   M '+s.cov[1].toFixed(1)+'%   Y '+s.cov[2].toFixed(1)+'%   K '+s.cov[3].toFixed(1)+'%',
-    'ألوان خارج نطاق الطباعة: '+s.oog.toFixed(1)+'%'+(s.oog>5?'  (ستخرج أبهت من الشاشة، وهذا طبيعي)':''),'','نسبة الحبر لكل مفتاح (من يسار الصورة إلى يمينها):','مفتاح    C     M     Y     K'];
-  s.zones.forEach((z,i)=>L.push(String(i+1).padStart(4)+'  '+z.map(v=>String(Math.round(v)).padStart(4)+'%').join(' ')));
+    'ألوان خارج نطاق الطباعة: '+s.oog.toFixed(1)+'%'+(s.oog>5?'  (ستخرج أبهت من الشاشة، وهذا طبيعي)':''),'','الحنفيات (الورقة '+o.sheetW+' سم في وسط ماكينة '+o.pressW+' سم، '+o.keys+' حنفية):','مفتوحة من '+s.K.first+' إلى '+s.K.last+'، والباقي مغلق.','حنفية    C     M     Y     K'];
+  s.zones.forEach((z,i)=>z&&L.push(String(i+1).padStart(4)+'  '+z.map(v=>String(Math.round(v)).padStart(4)+'%').join(' ')));
   L.push('','ملاحظات للماكينة:','* ترتيب الأحبار المعتاد: K ثم C ثم M ثم Y.','* ماكينة بلونين: الدورة الأولى K + C، والثانية M + Y.','* كثافات مرجعية تقريبية على الكوشيه: K 1.70-1.85، C 1.35-1.50، M 1.30-1.45، Y 1.00-1.10 (أقل بحوالي 0.2 على الورق العادي).','* لا ترفع الحبر لتعويض الألوان الباهتة خارج النطاق، فهذا يسبب التبقيع.','','RGB2CMYK — رولاند 200');
   return L.join('\r\n');
 }
@@ -474,18 +498,18 @@ async function renderPdfPage(n){
   await page.render({canvasContext:g,viewport:vp}).promise;
   const eff=Math.round(72*s);if(eff!==dpi){$('dpi').value=eff;}
   $('busy').textContent='جارٍ الحساب…';
-  srcImg=c;small=readSmall(c);probe=null;$('probe').style.display='none';$('sampleNote').hidden=true;
+  srcImg=c;small=readSmall(c);autoSheet();probe=null;$('probe').style.display='none';$('sampleNote').hidden=true;
   $('readout').innerHTML='<span class="hint">المس أي نقطة في الصورة لترى نسب الحبر فيها.</span>';
   say(eff<dpi?'الصفحة كبيرة، فقُرئت بدقة '+eff+' ppi حتى لا يثقل الهاتف.':'');recompute(false);
 }
 $('pdfPage').addEventListener('change',e=>{if(pdfDoc)renderPdfPage(+e.target.value);});
 $('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){openPdf(f);return;}pdfDoc=null;$('pdfBar').hidden=true;const img=new Image();
-  img.onload=()=>{srcImg=img;srcName=f.name;small=readSmall(img);probe=null;$('probe').style.display='none';$('readout').innerHTML='<span class="hint">المس أي نقطة في الصورة لترى نسب الحبر فيها.</span>';$('sampleNote').hidden=true;say('');recompute(false);};
+  img.onload=()=>{srcImg=img;srcName=f.name;small=readSmall(img);autoSheet();probe=null;$('probe').style.display='none';$('readout').innerHTML='<span class="hint">المس أي نقطة في الصورة لترى نسب الحبر فيها.</span>';$('sampleNote').hidden=true;say('');recompute(false);};
   img.onerror=()=>say('لا يمكن قراءة هذه الصورة. استعمل JPG أو PNG.',true);img.src=URL.createObjectURL(f);});
 $('gcr').addEventListener('change',()=>recompute(true));
 $('grayk').addEventListener('change',()=>recompute(false));
 ['gamut','tacv'].forEach(id=>$(id).addEventListener('change',()=>{if(mode!=='print')setMode('print');else draw();}));
-['dpi','keys'].forEach(id=>$(id).addEventListener('change',()=>{if(!res)return;const o=opts();stats=calc(o);showStats(o);}));
+['dpi','keys','pressW','sheetW'].forEach(id=>$(id).addEventListener('change',()=>{if(!res)return;const o=opts();stats=calc(o);showStats(o);}));
 const start=()=>{srcImg=sample();small=readSmall(srcImg);recompute(true);};
 (document.fonts?document.fonts.ready:Promise.resolve()).then(start,start);
 
@@ -512,7 +536,7 @@ $('jobs').addEventListener('change',async e=>{if(!e.target.matches('[data-st]'))
 $('saveJob').addEventListener('click',async()=>{
   if(!stats)return;const o=opts(),W=srcImg.naturalWidth||srcImg.width,H=srcImg.naturalHeight||srcImg.height;
   const row={client:$('client').value.trim()||null,title:$('title').value.trim()||base(),notes:$('notes').value.trim()||null,paper:o.paper,tac:o.tac,gcr:o.gcr,gray_k:o.grayK,dpi:o.dpi,width_px:W,height_px:H,
-    cov_c:stats.cov[0],cov_m:stats.cov[1],cov_y:stats.cov[2],cov_k:stats.cov[3],over_pct:stats.over,oog_pct:stats.oog,ink_zones:stats.zones.map(z=>z.map(v=>Math.round(v))),report:report(),preview:thumb()};
+    cov_c:stats.cov[0],cov_m:stats.cov[1],cov_y:stats.cov[2],cov_k:stats.cov[3],over_pct:stats.over,oog_pct:stats.oog,ink_zones:stats.zones.map(z=>z?z.map(v=>Math.round(v)):null),report:report(),preview:thumb()};
   $('saveJob').disabled=true;dbSay('جارٍ الحفظ…');const {error}=await sb.from('print_jobs').insert(row);$('saveJob').disabled=false;
   if(error){dbSay('تعذّر الحفظ: '+error.message,true);return;}dbSay('حُفظ العمل. يستطيع مسؤول الماكينة رؤيته من هاتفه.');loadJobs();});
 $('reload').addEventListener('click',()=>loadJobs());
